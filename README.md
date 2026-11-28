@@ -1,4 +1,4 @@
-# 3D Vision Maker
+# SteamVR Screenshot to Stereoscopic "Wigglegram" Converter
 
 Convert side-by-side SteamVR screenshots into looping, two-frame stereoscopic
 GIFs or animated PNGs (APNG).
