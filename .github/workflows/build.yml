@@ -1,0 +1,34 @@
+name: Build binaries
+
+on:
+  push:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - os: windows
+            binary: steamvrto3d.exe
+          - os: linux
+            binary: steamvrto3d
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build
+        run: go build -o "${{ matrix.binary }}" .
+        env:
+          CGO_ENABLED: 0
+          GOOS: ${{ matrix.os }}
+          GOARCH: amd64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: steamvrto3d-${{ matrix.os }}-amd64
+          path: ${{ matrix.binary }}
+          if-no-files-found: error

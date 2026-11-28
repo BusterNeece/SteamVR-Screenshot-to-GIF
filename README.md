@@ -4,6 +4,10 @@ Convert side-by-side SteamVR screenshots into looping, two-frame stereoscopic
 GIFs or animated PNGs (APNG).
 Go 1.20 or newer is required.
 
+Windows and Linux x86-64 binaries are available as artifacts from the GitHub
+Actions build for each push. After extracting the Linux artifact, run
+`chmod +x steamvrto3d` to make the binary executable.
+
 ```powershell
 go run . -delay 200 .\intake .\output
 ```
