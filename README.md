@@ -26,7 +26,7 @@ loops indefinitely. Images must have an even width. Transparent PNG pixels are
 flattened against black.
 
 `-shift` moves the left eye left and the right eye right by the given number
-of pixels (default 0). Both frames are cropped to their shared area, so the
+of pixels (default 30). Both frames are cropped to their shared area, so the
 output is narrower than one eye by twice the shift. The shift must leave at
 least one pixel of overlap.
 

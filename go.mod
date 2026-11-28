@@ -1,4 +1,4 @@
-module 3dvisionmaker
+module steamvrto3d
 
 go 1.20
 

@@ -27,13 +27,13 @@ func main() {
 }
 
 func run(args []string, stdout, stderr io.Writer) error {
-	flags := flag.NewFlagSet("3dvisionmaker", flag.ContinueOnError)
+	flags := flag.NewFlagSet("steamvrto3d", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	delay := flags.Int("delay", 200, "duration of each frame in milliseconds (10-655350, multiple of 10)")
-	shift := flags.Int("shift", 0, "shift each eye outward by this many pixels")
+	shift := flags.Int("shift", 30, "shift each eye outward by this many pixels")
 	format := flags.String("format", "gif", "output format: gif or apng")
 	flags.Usage = func() {
-		fmt.Fprintln(stderr, "Usage: 3dvisionmaker [options] <intake-directory> <output-directory>")
+		fmt.Fprintln(stderr, "Usage: steamvrto3d [options] <intake-directory> <output-directory>")
 		flags.PrintDefaults()
 	}
 	if err := flags.Parse(args); err != nil {
@@ -119,36 +119,56 @@ func convertFile(input, output string, delay, shift int, format string) error {
 	}
 
 	frameBounds := image.Rect(0, 0, width, height)
+	if format == "apng" {
+		return writeAPNG(output, img, bounds, frameBounds, eyeWidth, shift, delay)
+	}
+	return writeGIF(output, img, bounds, frameBounds, eyeWidth, shift, delay)
+}
+
+func writeGIF(output string, img image.Image, bounds, frameBounds image.Rectangle, eyeWidth, shift, delay int) error {
 	animation := &gif.GIF{LoopCount: 0}
-	pngAnimation := apng.APNG{LoopCount: 0}
 	for eye := 0; eye < 2; eye++ {
-		// Flatten transparency so each frame completely replaces the previous one.
-		opaque := image.NewNRGBA(frameBounds)
-		draw.Draw(opaque, frameBounds, image.NewUniform(color.Black), image.Point{}, draw.Src)
-		draw.Draw(opaque, frameBounds, img, bounds.Min.Add(image.Pt(eye*eyeWidth+(1-eye)*2*shift, 0)), draw.Over)
-		if format == "apng" {
-			pngAnimation.Frames = append(pngAnimation.Frames, apng.Frame{
-				Image: opaque, DelayNumerator: uint16(delay), DelayDenominator: 100,
-			})
-		} else {
-			frame := image.NewPaletted(frameBounds, palette.Plan9)
-			draw.FloydSteinberg.Draw(frame, frameBounds, opaque, image.Point{})
-			animation.Image = append(animation.Image, frame)
-			animation.Delay = append(animation.Delay, delay)
-		}
+		opaque := generateFrame(img, bounds, frameBounds, eyeWidth, shift, eye)
+		frame := image.NewPaletted(frameBounds, palette.Plan9)
+		draw.FloydSteinberg.Draw(frame, frameBounds, opaque, image.Point{})
+		animation.Image = append(animation.Image, frame)
+		animation.Delay = append(animation.Delay, delay)
 	}
 
+	return writeOutput(output, func(dst io.Writer) error {
+		return gif.EncodeAll(dst, animation)
+	})
+}
+
+func writeAPNG(output string, img image.Image, bounds, frameBounds image.Rectangle, eyeWidth, shift, delay int) error {
+	animation := apng.APNG{LoopCount: 0}
+	for eye := 0; eye < 2; eye++ {
+		animation.Frames = append(animation.Frames, apng.Frame{
+			Image:            generateFrame(img, bounds, frameBounds, eyeWidth, shift, eye),
+			DelayNumerator:   uint16(delay),
+			DelayDenominator: 100,
+		})
+	}
+
+	return writeOutput(output, func(dst io.Writer) error {
+		return apng.Encode(dst, animation)
+	})
+}
+
+func generateFrame(img image.Image, bounds, frameBounds image.Rectangle, eyeWidth, shift, eye int) *image.NRGBA {
+	opaque := image.NewNRGBA(frameBounds)
+	draw.Draw(opaque, frameBounds, image.NewUniform(color.Black), image.Point{}, draw.Src)
+	draw.Draw(opaque, frameBounds, img, bounds.Min.Add(image.Pt(eye*eyeWidth+(1-eye)*2*shift, 0)), draw.Over)
+	return opaque
+}
+
+func writeOutput(output string, encode func(io.Writer) error) error {
 	dst, err := os.OpenFile(output, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0666)
 	if err != nil {
 		return fmt.Errorf("create output (existing files are not overwritten): %w", err)
 	}
-	var encodeErr error
-	if format == "apng" {
-		encodeErr = apng.Encode(dst, pngAnimation)
-	} else {
-		encodeErr = gif.EncodeAll(dst, animation)
-	}
-	closeErr = dst.Close()
+	encodeErr := encode(dst)
+	closeErr := dst.Close()
 	if encodeErr != nil || closeErr != nil {
 		err := errors.Join(encodeErr, closeErr)
 		if removeErr := os.Remove(output); removeErr != nil {

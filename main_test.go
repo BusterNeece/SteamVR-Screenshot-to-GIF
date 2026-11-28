@@ -49,7 +49,7 @@ func TestRunConvertsBothEyes(t *testing.T) {
 	}
 
 	var stdout, stderr bytes.Buffer
-	if err := run([]string{"-delay", "120", input, output}, &stdout, &stderr); err != nil {
+	if err := run([]string{"-shift", "0", "-delay", "120", input, output}, &stdout, &stderr); err != nil {
 		t.Fatal(err)
 	}
 	f, err := os.Open(filepath.Join(output, "stereo.gif"))
@@ -84,6 +84,30 @@ func TestRunConvertsBothEyes(t *testing.T) {
 	}
 }
 
+func TestDefaultShift(t *testing.T) {
+	input := t.TempDir()
+	output := t.TempDir()
+	img := image.NewNRGBA(image.Rect(0, 0, 122, 1))
+	writePNG(t, filepath.Join(input, "stereo.png"), img)
+
+	var stdout, stderr bytes.Buffer
+	if err := run([]string{input, output}, &stdout, &stderr); err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.Open(filepath.Join(output, "stereo.gif"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	animation, err := gif.DecodeAll(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if animation.Config.Width != 1 {
+		t.Fatalf("width = %d, want 1", animation.Config.Width)
+	}
+}
+
 func TestRunReportsErrorsAndContinues(t *testing.T) {
 	input, output := t.TempDir(), t.TempDir()
 	writePNG(t, filepath.Join(input, "odd.png"), image.NewRGBA(image.Rect(0, 0, 3, 1)))
@@ -94,7 +118,7 @@ func TestRunReportsErrorsAndContinues(t *testing.T) {
 		t.Fatal(err)
 	}
 	var stdout, stderr bytes.Buffer
-	err := run([]string{input, output}, &stdout, &stderr)
+	err := run([]string{"-shift", "0", input, output}, &stdout, &stderr)
 	if err == nil || !strings.Contains(err.Error(), "odd.png") || !strings.Contains(err.Error(), "existing.png") {
 		t.Fatalf("expected errors for odd and existing files, got %v", err)
 	}
